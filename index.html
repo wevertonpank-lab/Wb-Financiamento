@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>WB Financiamento</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="WB Financiamento">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  
+  <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/3037/3037150.png">
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3037/3037150.png">
+
+  <style>
+    body { font-family: sans-serif; background: #f4f4f4; padding: 20px; }
+    .card { max-width: 400px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); position: relative; }
+    h2 { text-align: center; color: #1976d2; margin-top: 0; font-weight: bold; }
+    
+    .btn-config {
+      position: absolute; top: 15px; right: 15px;
+      background: none; border: none; font-size: 20px; cursor: pointer; color: #666; width: auto; padding: 0;
+    }
+
+    #configPanel {
+      display: none; background: #fff3e0; padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #ffe0b2;
+    }
+
+    label { display: block; margin-top: 10px; font-weight: bold; font-size: 14px; }
+    input, select, button { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+    
+    .sem-juros-container {
+      display: flex; align-items: center; margin-top: 15px; padding: 10px; background: #e8f5e9; border-radius: 5px; cursor: pointer;
+    }
+    .sem-juros-container input { width: auto; margin-top: 0; margin-right: 10px; cursor: pointer; }
+    .sem-juros-container span { font-size: 14px; font-weight: bold; color: #2e7d32; }
+
+    .btn-calcular { background: #1976d2; color: white; font-weight: bold; border: none; margin-top: 15px; cursor: pointer; }
+    .btn-whatsapp { background: #25d366; color: white; font-weight: bold; border: none; margin-top: 10px; cursor: pointer; display: none; text-decoration: none; text-align: center; padding: 12px; border-radius: 5px; }
+    
+    .resultado { margin-top: 20px; padding: 15px; background: #e3f2fd; border-radius: 5px; border-left: 5px solid #1976d2; }
+    hr { border: 0; border-top: 1px solid #ccc; margin: 10px 0; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <button class="btn-config" onclick="toggleConfig()">⚙️</button>
+
+  <h2>WB Financiamento</h2>
+
+  <div id="configPanel">
+    <label>Taxa de Juros Mensal (%)</label>
+    <input type="number" id="taxaJuros" value="11.9" step="0.01" onchange="salvarTaxa()">
+  </div>
+
+  <label>Valor do Produto</label>
+  <input type="number" id="valorProduto" placeholder="0.00" step="0.01">
+
+  <label>Garantia Estendida</label>
+  <input type="number" id="garantia" placeholder="0.00" step="0.01">
+
+  <label>Entrada (opcional)</label>
+  <input type="number" id="entrada" placeholder="0.00" step="0.01">
+
+  <label>Parcelas</label>
+  <select id="parcelas"></select>
+
+  <label class="sem-juros-container">
+    <input type="checkbox" id="chkSemJuros">
+    <span>Parcelamento SEM JUROS</span>
+  </label>
+
+  <button class="btn-calcular" onclick="calcular()">Calcular</button>
+  <a id="btnWhats" class="btn-whatsapp" target="_blank">Enviar via WhatsApp</a>
+
+  <div id="resultado"></div>
+</div>
+
+<script>
+window.onload = function() {
+    const taxaSalva = localStorage.getItem('minhaTaxa');
+    if (taxaSalva) {
+        document.getElementById('taxaJuros').value = taxaSalva;
+    }
+};
+
+function salvarTaxa() {
+    const taxa = document.getElementById('taxaJuros').value;
+    localStorage.setItem('minhaTaxa', taxa);
+}
+
+function toggleConfig() {
+    const panel = document.getElementById('configPanel');
+    panel.style.display = (panel.style.display === 'block') ? 'none' : 'block';
+}
+
+const select = document.getElementById('parcelas');
+for (let i = 1; i <= 15; i++) {
+    let opt = document.createElement('option');
+    opt.value = i;
+    opt.innerHTML = i + 'x';
+    select.appendChild(opt);
+}
+
+function calcular() {
+    const produtoVal = Number(document.getElementById('valorProduto').value) || 0;
+    const garantiaVal = Number(document.getElementById('garantia').value) || 0;
+    const entradaVal = Number(document.getElementById('entrada').value) || 0;
+    const n = Number(document.getElementById('parcelas').value);
+    const semJuros = document.getElementById('chkSemJuros').checked;
+    
+    const taxaMes = semJuros ? 0 : (Number(document.getElementById('taxaJuros').value) / 100);
+    const valorFinanciado = (produtoVal + garantiaVal) - entradaVal;
+
+    if (valorFinanciado <= 0) {
+        alert("O valor financiado deve ser maior que zero.");
+        return;
+    }
+
+    let valorParcela;
+    if (taxaMes === 0) {
+        valorParcela = valorFinanciado / n;
+    } else {
+        let coef = taxaMes / (1 - Math.pow(1 + taxaMes, -n));
+        coef = Math.round(coef * 10000) / 10000;
+        valorParcela = valorFinanciado * coef;
+    }
+
+    valorParcela = Math.round(valorParcela * 100) / 100;
+    const f = (v) => v.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+
+    document.getElementById('resultado').innerHTML = `
+        <div class="resultado">
+            <strong>Valor Financiado:</strong> R$ ${f(valorFinanciado)}<br>
+            <strong>Parcelas:</strong> ${n}x de R$ ${f(valorParcela)}<br>
+            <hr>
+            <strong>Total:</strong> R$ ${f(valorParcela * n)}
+        </div>
+    `;
+
+    let textoWhats = `*Simulação de Compra*\n\n`;
+    textoWhats += `*Produto:* R$ ${f(produtoVal)}\n`;
+    if (entradaVal > 0) textoWhats += `*Entrada:* R$ ${f(entradaVal)}\n`;
+    textoWhats += `\n*Plano:* ${n}x de R$ ${f(valorParcela)}`;
+    if (semJuros) textoWhats += ` (Sem Juros)`;
+
+    const btnWhats = document.getElementById('btnWhats');
+    btnWhats.href = `https://wa.me/?text=${encodeURIComponent(textoWhats)}`;
+    btnWhats.style.display = 'block';
+}
+</script>
+</body>
+</html>
